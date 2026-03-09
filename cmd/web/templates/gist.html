@@ -1,0 +1,178 @@
+{{template "header.html" .}}
+<div class="max-w-5xl mx-auto px-6 py-8">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-3xl font-bold text-slate-800 mb-2">{{.gist.Title}}</h1>
+            <div class="flex flex-wrap items-center gap-2 text-sm text-slate-500">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium {{if eq (toInt .gist.Visibility) 1}}bg-amber-100 text-amber-700{{else}}bg-blue-100 text-blue-700{{end}}">
+                    {{if eq (toInt .gist.Visibility) 1}}私有{{else}}公开{{end}}
+                </span>
+                <span class="text-slate-300">•</span>
+                <span class="font-mono">{{.gist.CreatedAt | formatTime}}</span>
+                <span class="text-slate-300">•</span>
+                <span class="font-mono">{{.gist.Filename}}</span>
+            </div>
+        </div>
+        {{if .user}}
+        <div class="flex items-center gap-2">
+            <a href="/{{.gist.Title}}/edit" class="px-4 py-2 border border-slate-200 rounded-xl text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-all font-medium">
+                编辑
+            </a>
+            <button type="button" onclick="confirmDelete('{{.gist.Title}}')" class="px-4 py-2 text-rose-500 hover:bg-rose-50 rounded-xl transition-all font-medium hover:text-rose-600">
+                删除
+            </button>
+        </div>
+        {{end}}
+    </div>
+    
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-slate-800 px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <div class="terminal-dots">
+                    <div class="terminal-dot terminal-dot-red"></div>
+                    <div class="terminal-dot terminal-dot-yellow"></div>
+                    <div class="terminal-dot terminal-dot-green"></div>
+                </div>
+                <span class="text-slate-400 font-mono text-sm">{{.gist.Filename}}</span>
+            </div>
+            <div class="flex items-center gap-1">
+                <a href="/{{.gist.Title}}" class="terminal-btn relative group/btn">
+                    Raw
+                    <span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-slate-800 text-white text-xs rounded opacity-0 group-hover/btn:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">原始文件</span>
+                </a>
+                <button onclick="showQR()" class="terminal-btn relative group/btn">
+                    QR
+                    <span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-slate-800 text-white text-xs rounded opacity-0 group-hover/btn:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">二维码</span>
+                </button>
+                <button onclick="copyContent(this)" class="terminal-btn relative group/btn">
+                    Copy
+                    <span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-slate-800 text-white text-xs rounded opacity-0 group-hover/btn:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">复制内容</span>
+                </button>
+            </div>
+        </div>
+        <div class="bg-slate-900 p-6 overflow-auto" style="max-height: calc(100vh - 380px);">
+            <pre class="text-slate-100 font-mono text-sm leading-relaxed"><code>{{.gist.Content}}</code></pre>
+        </div>
+    </div>
+    
+    <div class="mt-6 flex items-center justify-between">
+        <a href="/{{.gist.Title}}/revisions" class="inline-flex items-center text-indigo-600 hover:text-indigo-700 font-medium transition-colors">
+            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0a9 9 0 0118 0z"></path></svg>
+            查看修订历史
+        </a>
+        <a href="/all" class="text-slate-500 hover:text-slate-700 transition-colors">
+            返回列表
+        </a>
+    </div>
+</div>
+
+<div id="qr-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" onclick="closeQR()">
+    <div class="bg-white rounded-2xl shadow-2xl p-6 w-80" onclick="event.stopPropagation()">
+        <div id="qr-code" class="flex justify-center mb-4"></div>
+        <button id="qr-url-btn" onclick="copyQRUrl(this)" class="w-full px-3 py-2.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm font-mono text-slate-600 transition-all truncate text-center cursor-pointer">
+        </button>
+    </div>
+</div>
+<script src="https://cdn.bootcdn.net/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+function confirmDelete(title) {
+    if (confirm('确定要删除此gist吗？')) {
+        var form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/' + title + '/delete';
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+function copyToClipboard(text) {
+    var textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    textarea.style.top = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    
+    var success = false;
+    try {
+        success = document.execCommand('copy');
+    } catch (err) {
+        success = false;
+    }
+    document.body.removeChild(textarea);
+    return success;
+}
+
+function copyContent(button) {
+    if (button.dataset.copying === 'true') return;
+    button.dataset.copying = 'true';
+    
+    var originalHTML = button.innerHTML;
+    var content = document.querySelector('pre code').textContent;
+    var success = copyToClipboard(content);
+    
+    if (success) {
+        button.innerHTML = '<svg class="w-4 h-4 text-green-400 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
+    } else {
+        button.innerHTML = '<svg class="w-4 h-4 text-red-400 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>';
+    }
+    
+    setTimeout(function() {
+        button.innerHTML = originalHTML;
+        button.dataset.copying = 'false';
+    }, 1000);
+}
+
+var currentQRUrl = '';
+function showQR() {
+    var url = window.location.origin + '/' + '{{.gist.Title}}';
+    currentQRUrl = url;
+    var qrDiv = document.getElementById('qr-code');
+    qrDiv.innerHTML = '';
+    new QRCode(qrDiv, {
+        text: url,
+        width: 180,
+        height: 180
+    });
+    var btn = document.getElementById('qr-url-btn');
+    btn.textContent = url;
+    btn.dataset.originalText = url;
+    var modal = document.getElementById('qr-modal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function closeQR() {
+    var modal = document.getElementById('qr-modal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+function copyQRUrl(button) {
+    if (button.dataset.copying === 'true') return;
+    button.dataset.copying = 'true';
+    
+    var originalText = button.dataset.originalText || button.textContent;
+    var success = copyToClipboard(currentQRUrl);
+    
+    if (success) {
+        button.textContent = '✓ 已复制';
+        button.classList.remove('bg-slate-100', 'hover:bg-slate-200', 'text-slate-600');
+        button.classList.add('bg-green-100', 'text-green-600');
+    } else {
+        button.textContent = '✗ 复制失败';
+        button.classList.remove('bg-slate-100', 'hover:bg-slate-200', 'text-slate-600');
+        button.classList.add('bg-red-100', 'text-red-600');
+    }
+    
+    setTimeout(function() {
+        button.textContent = originalText;
+        button.classList.remove('bg-green-100', 'text-green-600', 'bg-red-100', 'text-red-600');
+        button.classList.add('bg-slate-100', 'hover:bg-slate-200', 'text-slate-600');
+        button.dataset.copying = 'false';
+    }, 1500);
+}
+</script>
+{{template "footer.html" .}}
