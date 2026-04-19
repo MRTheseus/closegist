@@ -10,6 +10,7 @@ import (
 	"github.com/thomiceli/opengist/internal/config"
 	"github.com/thomiceli/opengist/internal/db"
 	"github.com/thomiceli/opengist/internal/handler"
+	"github.com/thomiceli/opengist/internal/apihandler"
 	custommw "github.com/thomiceli/opengist/internal/middleware"
 	"github.com/thomiceli/opengist/internal/session"
 	"github.com/thomiceli/opengist/internal/template"
@@ -68,6 +69,14 @@ func main() {
 	e.POST("/:title/delete", custommw.RequireAuth(handler.DeleteGist))
 	e.GET("/:title/revisions", custommw.RequireAuth(handler.Revisions))
 	e.GET("/:title/revisions/:version", custommw.RequireAuth(handler.ViewRevision))
+
+	// API routes
+	e.POST("/api/v1/auth/login", apihandler.APILogin)
+	e.GET("/api/v1/gists", apihandler.RequireAPIAuth(apihandler.ListGists))
+	e.POST("/api/v1/gists", apihandler.RequireAPIAuth(apihandler.CreateGist))
+	e.GET("/api/v1/gists/:title", apihandler.GetGist)
+	e.PUT("/api/v1/gists/:title", apihandler.RequireAPIAuth(apihandler.UpdateGist))
+	e.DELETE("/api/v1/gists/:title", apihandler.RequireAPIAuth(apihandler.DeleteGist))
 
 	e.GET("/", func(c echo.Context) error {
 		return c.Redirect(302, "/all")

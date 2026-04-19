@@ -17,6 +17,7 @@ type User struct {
 	ID        uint   `gorm:"primaryKey"`
 	Username  string `gorm:"uniqueIndex,size:191"`
 	Password  string
+	ApiToken  string `gorm:"size:64;index"`
 	CreatedAt int64
 }
 
