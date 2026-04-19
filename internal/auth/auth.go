@@ -6,7 +6,8 @@ import (
 )
 
 func VerifyPassword(user *db.User, password string) bool {
-	return passwordpkg.VerifyPassword(user.Password, password)
+	ok, _ := passwordpkg.VerifyPassword(user.Password, password)
+	return ok
 }
 
 func HashPassword(password string) (string, error) {
